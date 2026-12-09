@@ -1200,29 +1200,54 @@ const PROVIDER_STATUS_DEBOUNCE_MS = 200;
 // Middleware added later wraps middleware added earlier, so instrumentation wraps authorization.
 const ServerWsRpcGroup = WsRpcGroup.middleware(RpcInstrumentation);
 
-// RpcGroup.toLayer derives each handler's requirements by scanning every RPC in
-// the group, so its type cost grows with handlers × RPCs. Near 200 methods that
-// crosses TypeScript's instantiation limit and the layer's requirements degrade to
-// `any`, so the handlers are registered as two disjoint, smaller groups.
+// RpcGroup.toHandlers derives each handler's requirements by scanning every RPC
+// in the group (handlers × RPCs). Partitioning into small disjoint prefix groups
+// keeps that quadratic check fast and avoids TypeScript's instantiation limit.
 type ServerWsRpc = RpcGroup.Rpcs<typeof ServerWsRpcGroup>;
-const SPLIT_WS_RPC_PREFIXES = [
-  "server",
-  "pullRequests",
-  "issues",
-  "issueTrackers",
-  "provider",
-  "orchestration",
-] as const;
-type SplitWsRpc = Extract<
+type WsRpcWithPrefix<Prefix extends string> = Extract<
   ServerWsRpc,
-  { readonly _tag: `${(typeof SPLIT_WS_RPC_PREFIXES)[number]}.${string}` }
+  { readonly _tag: `${Prefix}.${string}` }
 >;
-const isSplitWsRpc = (rpc: ServerWsRpc): rpc is SplitWsRpc =>
-  SPLIT_WS_RPC_PREFIXES.some((prefix) => rpc._tag.startsWith(`${prefix}.`));
-const isOtherWsRpc = (rpc: ServerWsRpc): rpc is Exclude<ServerWsRpc, SplitWsRpc> =>
-  !isSplitWsRpc(rpc);
 const serverWsRpcs = Array.from(ServerWsRpcGroup.requests.values());
-const SplitWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isSplitWsRpc));
+const makePrefixGroup = <const Prefixes extends ReadonlyArray<string>>(prefixes: Prefixes) => {
+  type GroupRpc = WsRpcWithPrefix<Prefixes[number]>;
+  const matches = (rpc: ServerWsRpc): rpc is GroupRpc =>
+    prefixes.some((prefix) => rpc._tag.startsWith(`${prefix}.`));
+  return RpcGroup.make(...serverWsRpcs.filter(matches));
+};
+const SPLIT_WS_RPC_PREFIX_GROUPS = {
+  server: ["server"],
+  pullRequests: ["pullRequests"],
+  orchestration: ["orchestration"],
+  provider: ["provider"],
+  issues: ["issues", "issueTrackers"],
+  peer: ["peerLinks", "threadHandoff"],
+  workspace: ["projects", "projectClone", "workspace", "filesystem"],
+  vcs: ["vcs", "git", "review", "worktreeSetup"],
+  surface: ["device", "preview"],
+  automation: ["workflows", "scheduledTasks"],
+  integrations: ["sourceControl", "mcpGateway", "mcpApps"],
+} as const;
+type SplitWsRpcPrefix =
+  (typeof SPLIT_WS_RPC_PREFIX_GROUPS)[keyof typeof SPLIT_WS_RPC_PREFIX_GROUPS][number];
+type OtherWsRpc = Exclude<ServerWsRpc, WsRpcWithPrefix<SplitWsRpcPrefix>>;
+const splitWsRpcPrefixList: ReadonlyArray<string> = Object.values(
+  SPLIT_WS_RPC_PREFIX_GROUPS,
+).flat();
+const isOtherWsRpc = (rpc: ServerWsRpc): rpc is OtherWsRpc =>
+  !splitWsRpcPrefixList.some((prefix) => rpc._tag.startsWith(`${prefix}.`));
+
+const ServerWsSubGroup = makePrefixGroup(SPLIT_WS_RPC_PREFIX_GROUPS.server);
+const PullRequestsWsSubGroup = makePrefixGroup(SPLIT_WS_RPC_PREFIX_GROUPS.pullRequests);
+const OrchestrationWsSubGroup = makePrefixGroup(SPLIT_WS_RPC_PREFIX_GROUPS.orchestration);
+const ProviderWsSubGroup = makePrefixGroup(SPLIT_WS_RPC_PREFIX_GROUPS.provider);
+const IssuesWsSubGroup = makePrefixGroup(SPLIT_WS_RPC_PREFIX_GROUPS.issues);
+const PeerWsSubGroup = makePrefixGroup(SPLIT_WS_RPC_PREFIX_GROUPS.peer);
+const WorkspaceWsSubGroup = makePrefixGroup(SPLIT_WS_RPC_PREFIX_GROUPS.workspace);
+const VcsWsSubGroup = makePrefixGroup(SPLIT_WS_RPC_PREFIX_GROUPS.vcs);
+const SurfaceWsSubGroup = makePrefixGroup(SPLIT_WS_RPC_PREFIX_GROUPS.surface);
+const AutomationWsSubGroup = makePrefixGroup(SPLIT_WS_RPC_PREFIX_GROUPS.automation);
+const IntegrationsWsSubGroup = makePrefixGroup(SPLIT_WS_RPC_PREFIX_GROUPS.integrations);
 const OtherWsRpcGroup = RpcGroup.make(...serverWsRpcs.filter(isOtherWsRpc));
 function toAuthAccessStreamEvent(
   change: Exclude<
@@ -4703,12 +4728,22 @@ export const layerWsRpc = (
             ),
           ),
       });
-      const splitHandlers: Pick<typeof handlers, SplitWsRpc["_tag"]> = handlers;
-      const otherHandlers: Pick<typeof handlers, Exclude<ServerWsRpc, SplitWsRpc>["_tag"]> =
-        handlers;
-      return Context.merge(
-        yield* SplitWsRpcGroup.toHandlers(splitHandlers),
-        yield* OtherWsRpcGroup.toHandlers(otherHandlers),
+      const pickHandlers = <R extends ServerWsRpc>(
+        _group: RpcGroup.RpcGroup<R>,
+      ): Pick<typeof handlers, R["_tag"]> => handlers;
+      return Context.mergeAll(
+        yield* ServerWsSubGroup.toHandlers(pickHandlers(ServerWsSubGroup)),
+        yield* PullRequestsWsSubGroup.toHandlers(pickHandlers(PullRequestsWsSubGroup)),
+        yield* OrchestrationWsSubGroup.toHandlers(pickHandlers(OrchestrationWsSubGroup)),
+        yield* ProviderWsSubGroup.toHandlers(pickHandlers(ProviderWsSubGroup)),
+        yield* IssuesWsSubGroup.toHandlers(pickHandlers(IssuesWsSubGroup)),
+        yield* PeerWsSubGroup.toHandlers(pickHandlers(PeerWsSubGroup)),
+        yield* WorkspaceWsSubGroup.toHandlers(pickHandlers(WorkspaceWsSubGroup)),
+        yield* VcsWsSubGroup.toHandlers(pickHandlers(VcsWsSubGroup)),
+        yield* SurfaceWsSubGroup.toHandlers(pickHandlers(SurfaceWsSubGroup)),
+        yield* AutomationWsSubGroup.toHandlers(pickHandlers(AutomationWsSubGroup)),
+        yield* IntegrationsWsSubGroup.toHandlers(pickHandlers(IntegrationsWsSubGroup)),
+        yield* OtherWsRpcGroup.toHandlers(pickHandlers(OtherWsRpcGroup)),
       );
     }),
   );
