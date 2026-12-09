@@ -10,7 +10,9 @@ const access = Effect.gen(function* () {
   const scope = yield* requireThreadMcpCapability("preview");
   return { scope, manager: yield* Preview.PreviewManager };
 });
-export const layer = McpToolAccess.toLayer(PreviewControlsToolkit, {
+type Layer = McpToolAccess.ToolkitHandlersLayer<typeof PreviewControlsToolkit>;
+
+export const layer: Layer = McpToolAccess.toLayer(PreviewControlsToolkit, {
   t3_preview_list: McpToolAccess.readsAsCaller((input) =>
     Effect.gen(function* () {
       const { scope, manager } = yield* access;

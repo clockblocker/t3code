@@ -484,8 +484,10 @@ function pngDimensions(png: Uint8Array): { width: number; height: number } {
 
 const { device_screenshot, ...standardHandlers } = handlers;
 
-export const layerStandard = McpToolAccess.toLayer(DeviceStandardToolkit, standardHandlers);
+export const layerStandard: McpToolAccess.ToolkitHandlersLayer<typeof DeviceStandardToolkit> =
+  McpToolAccess.toLayer(DeviceStandardToolkit, standardHandlers);
 
-export const layerScreenshot = McpToolAccess.toLayer(DeviceScreenshotToolkit, {
-  device_screenshot,
-});
+export const layerScreenshot: McpToolAccess.ToolkitHandlersLayer<typeof DeviceScreenshotToolkit> =
+  McpToolAccess.toLayer(DeviceScreenshotToolkit, {
+    device_screenshot,
+  });

@@ -318,4 +318,8 @@ const make = Effect.gen(function* () {
   } satisfies McpToolAccess.Handlers<typeof IssuesToolkit.tools>;
 });
 
-export const layer = McpToolAccess.toLayer(IssuesToolkit, make);
+export const layer: McpToolAccess.ToolkitHandlersLayer<
+  typeof IssuesToolkit,
+  never,
+  IssueService.IssueService | Orchestrator.OrchestratorV2 | ThreadIssueService.ThreadIssueService
+> = McpToolAccess.toLayer(IssuesToolkit, make);

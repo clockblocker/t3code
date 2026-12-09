@@ -309,4 +309,5 @@ const handlers = {
   ),
 } satisfies McpToolAccess.Handlers<typeof OrchestratorToolkit.tools>;
 
-export const layer = McpToolAccess.toLayer(OrchestratorToolkit, handlers);
+export const layer: McpToolAccess.ToolkitHandlersLayer<typeof OrchestratorToolkit> =
+  McpToolAccess.toLayer(OrchestratorToolkit, handlers);

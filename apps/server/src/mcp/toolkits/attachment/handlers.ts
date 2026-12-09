@@ -31,7 +31,11 @@ export function resolveAttachmentReferences(
   });
 }
 
-export const layer = McpToolAccess.toLayer(
+export const layer: McpToolAccess.ToolkitHandlersLayer<
+  typeof AttachmentToolkit,
+  never,
+  AssetSigner.AssetSigner | PendingUploadOwners.PendingUploadOwners
+> = McpToolAccess.toLayer(
   AttachmentToolkit,
   Effect.gen(function* () {
     const assetSigner = yield* AssetSigner.AssetSigner;

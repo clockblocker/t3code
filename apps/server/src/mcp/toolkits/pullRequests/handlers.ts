@@ -1535,4 +1535,18 @@ const make = Effect.gen(function* () {
   } satisfies McpToolAccess.Handlers<typeof PullRequestsToolkit.tools>;
 });
 
-export const layer = McpToolAccess.toLayer(PullRequestsToolkit, make);
+export const layer: McpToolAccess.ToolkitHandlersLayer<
+  typeof PullRequestsToolkit,
+  never,
+  | FileSystem.FileSystem
+  | GitManager.GitManager
+  | Orchestrator.OrchestratorV2
+  | Path.Path
+  | ProjectService.ProjectService
+  | PullRequestReviewGuideService.PullRequestReviewGuideService
+  | PullRequestService.PullRequestService
+  | PullRequestWatchService.PullRequestWatchService
+  | SecureRandom.SecureRandom
+  | ServerSettings.ServerSettingsService
+  | WorkspaceFolders.WorkspaceFolders
+> = McpToolAccess.toLayer(PullRequestsToolkit, make);

@@ -55,4 +55,5 @@ const handlers = {
   ),
 } satisfies McpToolAccess.Handlers<typeof WorktreeToolkit.tools>;
 
-export const layer = McpToolAccess.toLayer(WorktreeToolkit, handlers);
+export const layer: McpToolAccess.ToolkitHandlersLayer<typeof WorktreeToolkit> =
+  McpToolAccess.toLayer(WorktreeToolkit, handlers);
