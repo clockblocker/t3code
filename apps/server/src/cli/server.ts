@@ -1,10 +1,16 @@
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import type * as NetService from "@t3tools/shared/Net";
+import type * as Cause from "effect/Cause";
+import type * as Config from "effect/Config";
+import type * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
+import type * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 import { Command, GlobalFlag } from "effect/cli";
 import * as CliError from "effect/cli/CliError";
+import type { ChildProcessSpawner } from "effect/process";
 
 import { awaitServiceLauncherStop } from "../cloud/serviceLauncherClient.ts";
 import * as ServerConfig from "../config.ts";
@@ -21,6 +27,21 @@ import {
 
 const encodeCommand = Schema.encodeEffect(Schema.fromJsonString(Schema.String));
 
+type ServerCommandError = Cause.YieldableError | Config.ConfigError;
+
+type ServerCommandServices =
+  | ChildProcessSpawner.ChildProcessSpawner
+  | FileSystem.FileSystem
+  | NetService.NetService
+  | Path.Path
+  | SecureRandom.SecureRandom;
+
+type ServerCommandHandlerServices =
+  | Effect.Services<typeof GlobalFlag.LogLevel>
+  | ServerCommandServices;
+
+type ServeCommandFlags = Omit<CliServerFlags, "autoBootstrapProjectFromCwd">;
+
 // Untraced: a span that lasts the whole process would parent everything the server does.
 const runServerCommand = Effect.fnUntraced(function* (
   flags: CliServerFlags,
@@ -29,7 +50,7 @@ const runServerCommand = Effect.fnUntraced(function* (
     readonly forceAutoBootstrapProjectFromCwd?: boolean;
     readonly rejectRunningServer?: boolean;
   },
-) {
+): Effect.fn.Return<never, ServerCommandError, ServerCommandHandlerServices> {
   // Before config resolution, which claims a port and creates directories.
   const { runServer } = yield* Effect.promise(() => import("../server.ts"));
   const logLevel = yield* GlobalFlag.LogLevel;
@@ -50,7 +71,9 @@ const runServerCommand = Effect.fnUntraced(function* (
   return yield* stopOnLauncherLoss(run);
 });
 
-export const runDefaultServerCommand = Effect.fnUntraced(function* (flags: CliServerFlags) {
+export const runDefaultServerCommand = Effect.fnUntraced(function* (
+  flags: CliServerFlags,
+): Effect.fn.Return<never, ServerCommandError, ServerCommandHandlerServices> {
   if (Option.isSome(flags.cwd)) {
     const cwd = yield* normalizeServerCwdArgument(flags.cwd.value);
     const fs = yield* FileSystem.FileSystem;
@@ -71,7 +94,13 @@ export const runDefaultServerCommand = Effect.fnUntraced(function* (flags: CliSe
   return yield* runServerCommand(flags, { rejectRunningServer: true });
 });
 
-export const startCommand = Command.make("start", { ...sharedServerCommandFlags }).pipe(
+export const startCommand: Command.Command<
+  "start",
+  CliServerFlags,
+  {},
+  ServerCommandError,
+  ServerCommandServices
+> = Command.make("start", { ...sharedServerCommandFlags }).pipe(
   Command.withDescription("Same as `t3`."),
   Command.unlisted,
   Command.withHandler((flags) => runServerCommand(flags, { rejectRunningServer: true })),
@@ -80,7 +109,13 @@ export const startCommand = Command.make("start", { ...sharedServerCommandFlags 
 // Serve never bootstraps a project, so it does not offer the flag that asks for one.
 const { autoBootstrapProjectFromCwd: _, ...serveCommandFlags } = sharedServerCommandFlags;
 
-export const serveCommand = Command.make("serve", serveCommandFlags).pipe(
+export const serveCommand: Command.Command<
+  "serve",
+  ServeCommandFlags,
+  {},
+  ServerCommandError,
+  ServerCommandServices
+> = Command.make("serve", serveCommandFlags).pipe(
   Command.withShortDescription("Run T3 Code in this terminal, with no browser."),
   Command.withDescription(
     "Run T3 Code in this terminal without opening a browser, and print pairing details. The background service runs this too, without printing them: pair with `t3 pair`. To set up access from your other devices, run `t3 up`.",
