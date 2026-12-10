@@ -1,4 +1,14 @@
+import type * as Schema from "effect/Schema";
+
 import * as CodexSchema from "./schema.gen.ts";
+
+export type MethodSchemaMap<ByMethod> = {
+  readonly [K in keyof ByMethod]: Schema.Codec<ByMethod[K], ByMethod[K]>;
+};
+
+export type OptionalMethodSchemaMap<ByMethod> = {
+  readonly [K in keyof ByMethod]: Schema.Codec<ByMethod[K], ByMethod[K]> | undefined;
+};
 
 export const CLIENT_REQUEST_METHODS = {
   initialize: "initialize",
@@ -561,7 +571,7 @@ export interface ServerNotificationParamsByMethod {
   readonly "account/login/completed": CodexSchema.V2AccountLoginCompletedNotification;
 }
 
-export const CLIENT_REQUEST_PARAMS = {
+export const CLIENT_REQUEST_PARAMS: OptionalMethodSchemaMap<ClientRequestParamsByMethod> = {
   initialize: CodexSchema.V1InitializeParams,
   "thread/start": CodexSchema.V2ThreadStartParams,
   "thread/resume": CodexSchema.V2ThreadResumeParams,
@@ -671,9 +681,9 @@ export const CLIENT_REQUEST_PARAMS = {
   getAuthStatus: CodexSchema.GetAuthStatusParams,
   fuzzyFileSearch: CodexSchema.FuzzyFileSearchParams,
   "thread/settings/update": CodexSchema.ThreadSettingsUpdateParams,
-} as const;
+};
 
-export const CLIENT_REQUEST_RESPONSES = {
+export const CLIENT_REQUEST_RESPONSES: MethodSchemaMap<ClientRequestResponsesByMethod> = {
   initialize: CodexSchema.V1InitializeResponse,
   "thread/start": CodexSchema.V2ThreadStartResponse,
   "thread/resume": CodexSchema.V2ThreadResumeResponse,
@@ -784,13 +794,14 @@ export const CLIENT_REQUEST_RESPONSES = {
   getAuthStatus: CodexSchema.GetAuthStatusResponse,
   fuzzyFileSearch: CodexSchema.FuzzyFileSearchResponse,
   "thread/settings/update": CodexSchema.ThreadSettingsUpdateResponse,
-} as const;
+};
 
-export const CLIENT_NOTIFICATION_PARAMS = {
-  initialized: undefined,
-} as const;
+export const CLIENT_NOTIFICATION_PARAMS: OptionalMethodSchemaMap<ClientNotificationParamsByMethod> =
+  {
+    initialized: undefined,
+  };
 
-export const SERVER_REQUEST_PARAMS = {
+export const SERVER_REQUEST_PARAMS: MethodSchemaMap<ServerRequestParamsByMethod> = {
   "item/commandExecution/requestApproval": CodexSchema.CommandExecutionRequestApprovalParams,
   "item/fileChange/requestApproval": CodexSchema.FileChangeRequestApprovalParams,
   "item/tool/requestUserInput": CodexSchema.ToolRequestUserInputParams,
@@ -801,9 +812,9 @@ export const SERVER_REQUEST_PARAMS = {
   "attestation/generate": CodexSchema.AttestationGenerateParams,
   applyPatchApproval: CodexSchema.ApplyPatchApprovalParams,
   execCommandApproval: CodexSchema.ExecCommandApprovalParams,
-} as const;
+};
 
-export const SERVER_REQUEST_RESPONSES = {
+export const SERVER_REQUEST_RESPONSES: MethodSchemaMap<ServerRequestResponsesByMethod> = {
   "item/commandExecution/requestApproval": CodexSchema.CommandExecutionRequestApprovalResponse,
   "item/fileChange/requestApproval": CodexSchema.FileChangeRequestApprovalResponse,
   "item/tool/requestUserInput": CodexSchema.ToolRequestUserInputResponse,
@@ -814,9 +825,9 @@ export const SERVER_REQUEST_RESPONSES = {
   "attestation/generate": CodexSchema.AttestationGenerateResponse,
   applyPatchApproval: CodexSchema.ApplyPatchApprovalResponse,
   execCommandApproval: CodexSchema.ExecCommandApprovalResponse,
-} as const;
+};
 
-export const SERVER_NOTIFICATION_PARAMS = {
+export const SERVER_NOTIFICATION_PARAMS: MethodSchemaMap<ServerNotificationParamsByMethod> = {
   error: CodexSchema.V2ErrorNotification,
   "thread/started": CodexSchema.V2ThreadStartedNotification,
   "thread/status/changed": CodexSchema.V2ThreadStatusChangedNotification,
@@ -906,4 +917,4 @@ export const SERVER_NOTIFICATION_PARAMS = {
   "windows/worldWritableWarning": CodexSchema.V2WindowsWorldWritableWarningNotification,
   "windowsSandbox/setupCompleted": CodexSchema.V2WindowsSandboxSetupCompletedNotification,
   "account/login/completed": CodexSchema.V2AccountLoginCompletedNotification,
-} as const;
+};

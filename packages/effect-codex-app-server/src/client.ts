@@ -116,7 +116,7 @@ export const make = Effect.fn("effect-codex-app-server/CodexAppServerClient.make
     method: M,
   ):
     | Schema.Codec<CodexRpc.ServerRequestParamsByMethod[M], CodexRpc.ServerRequestParamsByMethod[M]>
-    | undefined => CodexRpc.SERVER_REQUEST_PARAMS[method] as never;
+    | undefined => CodexRpc.SERVER_REQUEST_PARAMS[method];
 
   const getServerRequestResponseSchema = <M extends CodexRpc.ServerRequestMethod>(
     method: M,
@@ -125,16 +125,14 @@ export const make = Effect.fn("effect-codex-app-server/CodexAppServerClient.make
         CodexRpc.ServerRequestResponsesByMethod[M],
         CodexRpc.ServerRequestResponsesByMethod[M]
       >
-    | undefined => CodexRpc.SERVER_REQUEST_RESPONSES[method] as never;
+    | undefined => CodexRpc.SERVER_REQUEST_RESPONSES[method];
 
   const getClientRequestParamSchema = <M extends CodexRpc.ClientRequestMethod>(
     method: M,
   ):
     | Schema.Codec<CodexRpc.ClientRequestParamsByMethod[M], CodexRpc.ClientRequestParamsByMethod[M]>
     | undefined =>
-    method === "turn/start"
-      ? (V2TurnStartParams as never)
-      : (CodexRpc.CLIENT_REQUEST_PARAMS[method] as never);
+    method === "turn/start" ? (V2TurnStartParams as never) : CodexRpc.CLIENT_REQUEST_PARAMS[method];
 
   const getClientRequestResponseSchema = <M extends CodexRpc.ClientRequestMethod>(
     method: M,
@@ -143,7 +141,7 @@ export const make = Effect.fn("effect-codex-app-server/CodexAppServerClient.make
         CodexRpc.ClientRequestResponsesByMethod[M],
         CodexRpc.ClientRequestResponsesByMethod[M]
       >
-    | undefined => CodexRpc.CLIENT_REQUEST_RESPONSES[method] as never;
+    | undefined => CodexRpc.CLIENT_REQUEST_RESPONSES[method];
 
   const getClientNotificationParamSchema = <M extends CodexRpc.ClientNotificationMethod>(
     method: M,
@@ -152,7 +150,7 @@ export const make = Effect.fn("effect-codex-app-server/CodexAppServerClient.make
         CodexRpc.ClientNotificationParamsByMethod[M],
         CodexRpc.ClientNotificationParamsByMethod[M]
       >
-    | undefined => CodexRpc.CLIENT_NOTIFICATION_PARAMS[method] as never;
+    | undefined => CodexRpc.CLIENT_NOTIFICATION_PARAMS[method];
 
   // A notification the schema rejects has no reply to fail, so it is dropped.
   // A Codex build that drifted from the generated schema repeats the bad shape

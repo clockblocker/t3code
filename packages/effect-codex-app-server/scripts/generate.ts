@@ -587,18 +587,19 @@ function renderTypeInterface(
 
 function renderSchemaMap(
   constantName: string,
+  typeAnnotation: string,
   entries: ReadonlyArray<MethodEntry>,
   typeName: (entry: MethodEntry) => string,
 ) {
   return [
-    `export const ${constantName} = {`,
+    `export const ${constantName}: ${typeAnnotation} = {`,
     ...entries.map((entry) => {
       const schemaName = typeName(entry);
       return `  ${JSON.stringify(entry.method)}: ${
         schemaName === "undefined" ? "undefined" : `CodexSchema.${schemaName}`
       },`;
     }),
-    "} as const;",
+    "};",
     "",
   ].join("\n");
 }
@@ -840,7 +841,17 @@ const generateFiles = Effect.fn("generateFiles")(function* () {
 
   const metaOutput = [
     ...prelude,
+    'import type * as Schema from "effect/Schema";',
+    "",
     'import * as CodexSchema from "./schema.gen.ts";',
+    "",
+    "export type MethodSchemaMap<ByMethod> = {",
+    "  readonly [K in keyof ByMethod]: Schema.Codec<ByMethod[K], ByMethod[K]>;",
+    "};",
+    "",
+    "export type OptionalMethodSchemaMap<ByMethod> = {",
+    "  readonly [K in keyof ByMethod]: Schema.Codec<ByMethod[K], ByMethod[K]> | undefined;",
+    "};",
     "",
     renderMethodConstants("CLIENT_REQUEST_METHODS", clientRequestEntries),
     renderMethodConstants("CLIENT_NOTIFICATION_METHODS", clientNotificationEntries),
@@ -881,23 +892,41 @@ const generateFiles = Effect.fn("generateFiles")(function* () {
         resolveSchemaTypeName(entry.paramsType ?? "undefined", generatedSchemaNames),
       ),
     ),
-    renderSchemaMap("CLIENT_REQUEST_PARAMS", clientRequestEntries, (entry) =>
-      resolveSchemaTypeName(entry.paramsType ?? "undefined", generatedSchemaNames),
+    renderSchemaMap(
+      "CLIENT_REQUEST_PARAMS",
+      "OptionalMethodSchemaMap<ClientRequestParamsByMethod>",
+      clientRequestEntries,
+      (entry) => resolveSchemaTypeName(entry.paramsType ?? "undefined", generatedSchemaNames),
     ),
-    renderSchemaMap("CLIENT_REQUEST_RESPONSES", clientRequestEntries, (entry) =>
-      resolveResponseTypeName(entry.method, entry.paramsType, generatedSchemaNames),
+    renderSchemaMap(
+      "CLIENT_REQUEST_RESPONSES",
+      "MethodSchemaMap<ClientRequestResponsesByMethod>",
+      clientRequestEntries,
+      (entry) => resolveResponseTypeName(entry.method, entry.paramsType, generatedSchemaNames),
     ),
-    renderSchemaMap("CLIENT_NOTIFICATION_PARAMS", clientNotificationEntries, (entry) =>
-      resolveSchemaTypeName(entry.paramsType ?? "undefined", generatedSchemaNames),
+    renderSchemaMap(
+      "CLIENT_NOTIFICATION_PARAMS",
+      "OptionalMethodSchemaMap<ClientNotificationParamsByMethod>",
+      clientNotificationEntries,
+      (entry) => resolveSchemaTypeName(entry.paramsType ?? "undefined", generatedSchemaNames),
     ),
-    renderSchemaMap("SERVER_REQUEST_PARAMS", serverRequestEntries, (entry) =>
-      resolveSchemaTypeName(entry.paramsType ?? "undefined", generatedSchemaNames),
+    renderSchemaMap(
+      "SERVER_REQUEST_PARAMS",
+      "MethodSchemaMap<ServerRequestParamsByMethod>",
+      serverRequestEntries,
+      (entry) => resolveSchemaTypeName(entry.paramsType ?? "undefined", generatedSchemaNames),
     ),
-    renderSchemaMap("SERVER_REQUEST_RESPONSES", serverRequestEntries, (entry) =>
-      resolveResponseTypeName(entry.method, entry.paramsType, generatedSchemaNames),
+    renderSchemaMap(
+      "SERVER_REQUEST_RESPONSES",
+      "MethodSchemaMap<ServerRequestResponsesByMethod>",
+      serverRequestEntries,
+      (entry) => resolveResponseTypeName(entry.method, entry.paramsType, generatedSchemaNames),
     ),
-    renderSchemaMap("SERVER_NOTIFICATION_PARAMS", serverNotificationEntries, (entry) =>
-      resolveSchemaTypeName(entry.paramsType ?? "undefined", generatedSchemaNames),
+    renderSchemaMap(
+      "SERVER_NOTIFICATION_PARAMS",
+      "MethodSchemaMap<ServerNotificationParamsByMethod>",
+      serverNotificationEntries,
+      (entry) => resolveSchemaTypeName(entry.paramsType ?? "undefined", generatedSchemaNames),
     ),
   ].join("\n");
 
@@ -913,21 +942,32 @@ const generateFiles = Effect.fn("generateFiles")(function* () {
 
   const namespacesOutput = [
     ...prelude,
+    'import type * as Schema from "effect/Schema";',
+    "",
     'import * as CodexSchema from "./schema.gen.ts";',
     "",
     ...[...namespaceGroups.entries()]
       .toSorted(([left], [right]) => left.localeCompare(right))
       .map(([namespace, files]) => {
         const constantName = namespace.replace(/[^A-Za-z0-9]/g, "");
+        const interfaceName = `${constantName.charAt(0).toUpperCase()}${constantName.slice(1)}Schemas`;
+        const sortedFiles = files.toSorted((left, right) =>
+          left.fileName.localeCompare(right.fileName),
+        );
         return [
-          `export const ${constantName} = {`,
-          ...files
-            .toSorted((left, right) => left.fileName.localeCompare(right.fileName))
-            .map(
-              (file) =>
-                `  ${JSON.stringify(file.fileName.replace(/\.json$/, ""))}: CodexSchema.${file.exportName},`,
-            ),
-          "} as const;",
+          `export interface ${interfaceName} {`,
+          ...sortedFiles.map(
+            (file) =>
+              `  readonly ${JSON.stringify(file.fileName.replace(/\.json$/, ""))}: Schema.Codec<CodexSchema.${file.exportName}>;`,
+          ),
+          "}",
+          "",
+          `export const ${constantName}: ${interfaceName} = {`,
+          ...sortedFiles.map(
+            (file) =>
+              `  ${JSON.stringify(file.fileName.replace(/\.json$/, ""))}: CodexSchema.${file.exportName},`,
+          ),
+          "};",
           "",
         ].join("\n");
       }),
