@@ -292,8 +292,10 @@ const handlers = {
 
 const { preview_snapshot, ...standardHandlers } = handlers;
 
-export const layerStandard = McpToolAccess.toLayer(PreviewStandardToolkit, standardHandlers);
+export const layerStandard: McpToolAccess.ToolkitHandlersLayer<typeof PreviewStandardToolkit> =
+  McpToolAccess.toLayer(PreviewStandardToolkit, standardHandlers);
 
-export const layerSnapshot = McpToolAccess.toLayer(PreviewSnapshotToolkit, {
-  preview_snapshot,
-});
+export const layerSnapshot: McpToolAccess.ToolkitHandlersLayer<typeof PreviewSnapshotToolkit> =
+  McpToolAccess.toLayer(PreviewSnapshotToolkit, {
+    preview_snapshot,
+  });

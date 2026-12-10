@@ -281,7 +281,9 @@ const access = Effect.gen(function* () {
     });
   return { ...context, descriptor, settings: yield* Settings.ServerSettingsService };
 });
-export const layer = McpToolAccess.toLayer(EnvironmentToolkit, {
+type Layer = McpToolAccess.ToolkitHandlersLayer<typeof EnvironmentToolkit>;
+
+export const layer: Layer = McpToolAccess.toLayer(EnvironmentToolkit, {
   t3_environment_read: McpToolAccess.reads(() =>
     Effect.gen(function* () {
       const { descriptor, settings } = yield* access;

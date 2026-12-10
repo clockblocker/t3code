@@ -98,10 +98,12 @@ const handlers = {
   ),
 } satisfies McpToolAccess.Handlers<typeof HtmlToolkit.tools>;
 
-export const layerPreview = McpToolAccess.toLayer(HtmlPreviewToolkit, {
-  html_preview: handlers.html_preview,
-});
+export const layerPreview: McpToolAccess.ToolkitHandlersLayer<typeof HtmlPreviewToolkit> =
+  McpToolAccess.toLayer(HtmlPreviewToolkit, {
+    html_preview: handlers.html_preview,
+  });
 
-export const layerRender = McpToolAccess.toLayer(HtmlRenderToolkit, {
-  html_render: handlers.html_render,
-});
+export const layerRender: McpToolAccess.ToolkitHandlersLayer<typeof HtmlRenderToolkit> =
+  McpToolAccess.toLayer(HtmlRenderToolkit, {
+    html_render: handlers.html_render,
+  });

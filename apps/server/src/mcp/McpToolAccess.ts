@@ -87,9 +87,9 @@ interface CheckedHandler extends Struct.Lambda {
 }
 let checkedHandler: CheckedHandler;
 
-let handlersLayer: <Tools extends Record<string, Tool.Any>, EX, RX>(
-  layer: Layer.Layer<Tool.HandlersFor<Tools>, EX, RX>,
-) => HandlersLayer<Tools, EX, RX>;
+let handlersLayer: <Handlers, EX, RX>(
+  layer: Layer.Layer<Handlers, EX, RX>,
+) => HandlersLayer<Handlers, EX, RX>;
 
 /** t3code/no-raw-mcp-registration confines Effect's unchecked registration API to McpHttpServer. */
 export class Declaration<out Handler> {
@@ -402,21 +402,16 @@ export type Handlers<Tools extends Record<string, Tool.Any>> = Declarations<
   Toolkit.HandlersFrom<Tools>
 >;
 
-export class HandlersLayer<Tools extends Record<string, Tool.Any>, EX = never, RX = never> {
-  readonly #layer: Layer.Layer<Tool.HandlersFor<Tools>, EX, RX>;
-  private constructor(
-    token: typeof builtHere,
-    layer: Layer.Layer<Tool.HandlersFor<Tools>, EX, RX>,
-  ) {
+export class HandlersLayer<Handlers, EX = never, RX = never> {
+  readonly #layer: Layer.Layer<Handlers, EX, RX>;
+  private constructor(token: typeof builtHere, layer: Layer.Layer<Handlers, EX, RX>) {
     refuseOutsideConstruction(token);
     this.#layer = layer;
   }
   static {
     handlersLayer = (layer) => new HandlersLayer(builtHere, layer);
   }
-  static layer<Tools extends Record<string, Tool.Any>, EX, RX>(
-    handlers: HandlersLayer<Tools, EX, RX>,
-  ) {
+  static layer<Handlers, EX, RX>(handlers: HandlersLayer<Handlers, EX, RX>) {
     return handlers.#layer;
   }
 }
@@ -517,16 +512,32 @@ const routed = Effect.fn("McpToolAccess.routed")(function* <Tools extends Record
   return handlers as Toolkit.HandlersFrom<Tools>;
 });
 
+type HandlerNames<Tools extends Record<string, Tool.Any>> = {
+  [Name in keyof Tools]: Tool.RequiresHandler<Tools[Name]> extends true
+    ? Tools[Name]["name"]
+    : never;
+}[keyof Tools];
+
+type HandlerUnion<Names extends string> = Names extends string ? Tool.Handler<Names> : never;
+
+export type ToolkitHandlersLayer<
+  T extends { readonly tools: Record<string, Tool.Any> },
+  EX = never,
+  RX = never,
+> = T extends { readonly tools: infer Tools extends Record<string, Tool.Any> }
+  ? HandlersLayer<HandlerUnion<HandlerNames<Tools>>, EX, RX>
+  : never;
+
 export const toLayer = <Tools extends Record<string, Tool.Any>, EX = never, RX = never>(
   toolkit: Toolkit.Toolkit<Tools>,
   build: Handlers<Tools> | Effect.Effect<Handlers<Tools>, EX, RX>,
-): HandlersLayer<Tools, EX, Exclude<RX, Scope.Scope>> => {
+): HandlersLayer<HandlerUnion<HandlerNames<Tools>>, EX, Exclude<RX, Scope.Scope>> => {
   // Checked as soon as they are given, so a forged declaration fails here.
   const withDeclarations = (declarations: Handlers<Tools>) =>
     routed(toolkit, declarations, checkedHandlers(declarations));
   return handlersLayer(
     toolkit.toLayer(
       Effect.isEffect(build) ? Effect.flatMap(build, withDeclarations) : withDeclarations(build),
-    ),
+    ) as unknown as Layer.Layer<HandlerUnion<HandlerNames<Tools>>, EX, Exclude<RX, Scope.Scope>>,
   );
 };

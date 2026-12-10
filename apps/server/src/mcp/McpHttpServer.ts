@@ -14,6 +14,7 @@ import * as Path from "effect/Path";
 import * as Predicate from "effect/Predicate";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
+import type * as Scope from "effect/Scope";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import type * as Types from "effect/Types";
@@ -1155,7 +1156,9 @@ const exitFailureCode = (cause: Cause.Cause<unknown>): string | undefined => {
 /** Tool analytics must never include IDs, prompts or free text. */
 const withToolAnalytics =
   /* Request instrumentation already owns the span; keep this helper in that context. */
-  Effect.fnUntraced(function* <A, E, R>(registration: Effect.Effect<A, E, R>) {
+  Effect.fnUntraced(function* <A, E, R>(
+    registration: Effect.Effect<A, E, R>,
+  ): Effect.fn.Return<A, E, R | McpServer.McpServer> {
     const server = yield* McpServer.McpServer;
     const analytics = yield* Effect.serviceOption(AnalyticsService.AnalyticsService);
     if (Option.isNone(analytics)) return yield* registration;
@@ -1345,7 +1348,7 @@ function screenshotToolOutput(result: unknown): Record<string, unknown> | undefi
  */
 const withToolResultCapture = Effect.fn("McpHttpServer.withToolResultCapture")(function* <A, E, R>(
   registration: Effect.Effect<A, E, R>,
-) {
+): Effect.fn.Return<A, E, R | McpServer.McpServer> {
   const server = yield* McpServer.McpServer;
   const mcpSessions = yield* Effect.serviceOption(McpProviderSessions.McpProviderSessions);
   if (Option.isNone(mcpSessions)) {
@@ -1412,7 +1415,7 @@ const withToolResultCapture = Effect.fn("McpHttpServer.withToolResultCapture")(f
 /** Each tool call gets a span named for its tool; arguments stay out, as they carry prompts and IDs. */
 const withToolSpans = Effect.fn("McpHttpServer.withToolSpans")(function* <A, E, R>(
   registration: Effect.Effect<A, E, R>,
-) {
+): Effect.fn.Return<A, E, R | McpServer.McpServer> {
   const server = yield* McpServer.McpServer;
   const tracingServer = McpServer.McpServer.of({
     ...server,
@@ -1445,7 +1448,7 @@ const withToolSpans = Effect.fn("McpHttpServer.withToolSpans")(function* <A, E, 
  */
 const withClientInput = Effect.fn("McpHttpServer.withClientInput")(function* <A, E, R>(
   registration: Effect.Effect<A, E, R>,
-) {
+): Effect.fn.Return<A, E, R | McpServer.McpServer> {
   const server = yield* McpServer.McpServer;
   const sessions = Option.getOrUndefined(
     yield* Effect.serviceOption(McpProviderSessions.McpProviderSessions),
@@ -1477,7 +1480,10 @@ const withAdvertisedSchemas = Effect.fn("McpHttpServer.withAdvertisedSchemas")(f
   A,
   E,
   R,
->(toolkit: Toolkit.Toolkit<Tools>, registration: Effect.Effect<A, E, R>) {
+>(
+  toolkit: Toolkit.Toolkit<Tools>,
+  registration: Effect.Effect<A, E, R>,
+): Effect.fn.Return<A, E, R | McpServer.McpServer> {
   const server = yield* McpServer.McpServer;
   const tools: Record<string, Tool.Any> = toolkit.tools;
   const advertisingServer = McpServer.McpServer.of({
@@ -1519,8 +1525,27 @@ const provideRegistrationServices = <Services>() =>
  */
 export const toolkitRegistration = <Tools extends Record<string, Tool.Any>, EX, RX>(
   toolkit: Toolkit.Toolkit<Tools>,
-  handlers: McpToolAccess.HandlersLayer<Tools, EX, RX>,
-) =>
+  handlers: McpToolAccess.HandlersLayer<Tool.HandlersFor<Tools>, EX, RX>,
+): Layer.Layer<
+  never,
+  EX,
+  | RX
+  | Exclude<
+      Tool.Requirements<Tools[keyof Tools]>,
+      McpInvocationContext.McpInvocationContext | Scope.Scope | McpServer.McpServer
+    >
+  | Exclude<
+      Tool.SchemaServices<Tools[keyof Tools]>,
+      | Tool.Requirements<Tools[keyof Tools]>
+      | McpSchema.McpRequestContext
+      | Scope.Scope
+      | McpServer.McpServer
+    >
+  | McpServer.McpRequest.From<
+      "Requires",
+      Extract<Tool.Requirements<Tools[keyof Tools]>, McpInvocationContext.McpInvocationContext>
+    >
+> =>
   Layer.effectDiscard(
     withToolAnalytics(
       withToolResultCapture(
@@ -1539,11 +1564,30 @@ export const toolkitRegistration = <Tools extends Record<string, Tool.Any>, EX, 
     ),
     Layer.provide(McpServer.McpServer.layer),
     Layer.provide(McpToolAccess.HandlersLayer.layer(handlers)),
-  );
+  ) as unknown as Layer.Layer<
+    never,
+    EX,
+    | RX
+    | Exclude<
+        Tool.Requirements<Tools[keyof Tools]>,
+        McpInvocationContext.McpInvocationContext | Scope.Scope | McpServer.McpServer
+      >
+    | Exclude<
+        Tool.SchemaServices<Tools[keyof Tools]>,
+        | Tool.Requirements<Tools[keyof Tools]>
+        | McpSchema.McpRequestContext
+        | Scope.Scope
+        | McpServer.McpServer
+      >
+    | McpServer.McpRequest.From<
+        "Requires",
+        Extract<Tool.Requirements<Tools[keyof Tools]>, McpInvocationContext.McpInvocationContext>
+      >
+  >;
 
-const imageToolRegistration = <Tools extends Record<string, Tool.Any>, A, E, R, EX, RX>(
+const imageToolRegistration = <Handlers, A, E, R, EX, RX>(
   register: Effect.Effect<A, E, R>,
-  handlers: McpToolAccess.HandlersLayer<Tools, EX, RX>,
+  handlers: McpToolAccess.HandlersLayer<Handlers, EX, RX>,
 ) =>
   Layer.effectDiscard(withToolAnalytics(withToolResultCapture(withToolSpans(register)))).pipe(
     Layer.provide(McpToolAccess.HandlersLayer.layer(handlers)),

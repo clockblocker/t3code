@@ -12,4 +12,5 @@ const handlers = {
   ),
 } satisfies McpToolAccess.Handlers<typeof MessageToolkit.tools>;
 
-export const layer = McpToolAccess.toLayer(MessageToolkit, handlers);
+export const layer: McpToolAccess.ToolkitHandlersLayer<typeof MessageToolkit> =
+  McpToolAccess.toLayer(MessageToolkit, handlers);
