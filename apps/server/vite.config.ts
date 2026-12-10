@@ -86,10 +86,15 @@ export default mergeConfig(
           dependsOn: ["@t3tools/web#build"],
           cache: false,
         },
-        // A local tsbuildinfo is leftover build state, not a typecheck input.
+        // Incremental state lets an edit re-check only affected files; excluded from task cache
+        // inputs and outputs because every run rewrites it.
         typecheck: {
-          command: "effect-tsgo tsrs --noEmit",
-          cache: { input: [{ auto: true }, "!*.tsbuildinfo"] },
+          command:
+            "effect-tsgo tsrs --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/typecheck.tsbuildinfo",
+          cache: {
+            input: [{ auto: true }, "!*.tsbuildinfo", "!node_modules/.cache/tsc/**"],
+            output: [{ auto: true }, "!node_modules/.cache/tsc/**"],
+          },
         },
       },
     },
